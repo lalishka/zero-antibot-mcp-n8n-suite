@@ -1,0 +1,311 @@
+{
+  "name": "ASO Niche Opportunity Scanner: Find High-Complaint iOS Categories (Apify)",
+  "nodes": [
+    {
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 190,
+        "color": 4,
+        "content": "## iOS App Store Niche Opportunity Finder\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/app-store-review-intelligence)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/alternatives/sensortower-alternative-app-reviews-api/)"
+      }
+    },
+    {
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. Enter iOS App Store search keywords in the n8n Form."
+      }
+    },
+    {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nScans competing apps via `iosSearchTerms`, filters `opportunityScore >= 50`, ranks top pain gaps, and exports to Sheets + Slack."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "ASO Niche Keyword Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "formTitle": "ASO Niche Scanner",
+        "formDescription": "Enter App Store search keywords to discover high-complaint opportunities.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "iOS Search Terms (comma-separated)",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Country Code",
+              "fieldType": "text",
+              "requiredField": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Parse Search Terms",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const terms = String($json['iOS Search Terms (comma-separated)'] || 'habit tracker,calorie counter').split(',').map((s) => s.trim()).filter(Boolean);\nconst country = String($json['Country Code'] || 'us').trim().toLowerCase();\nreturn [{ json: { iosSearchTerms: terms, iosSearchLimit: 5, country, maxReviewsPerApp: 20, minRating: 1, maxRating: 3 } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Scan Niche Apps (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--app-store-review-intelligence.apify.actor/analyze",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Split Out Apps",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        820,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "apps",
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Filter Opportunity >= 50",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.opportunityScore }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Rank Niche Pain Gaps",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const a = item.json;\n  return {\n    json: {\n      appName: a.name,\n      developer: a.developer,\n      rating: a.rating,\n      ratingsCount: a.ratingsCount,\n      negativeSharePct: a.negativeSharePct,\n      opportunityScore: a.opportunityScore,\n      topPainThemes: (a.topPainThemes || []).join(', '),\n      storeUrl: a.storeUrl,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Save Niche Opportunities",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1500,
+        240
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ASO_Opportunities"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Share ASO Gap Summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        400
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#aso-research"
+        },
+        "text": "={{ `🎯 ASO Gap: *${$json.appName}* (${$json.rating}★, ${$json.negativeSharePct}% negative) | Opportunity ${$json.opportunityScore} | Pain: ${$json.topPainThemes}` }}",
+        "otherOptions": {}
+      }
+    }
+  ],
+  "connections": {
+    "ASO Niche Keyword Form": {
+      "main": [
+        [
+          {
+            "node": "Parse Search Terms",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Search Terms": {
+      "main": [
+        [
+          {
+            "node": "Scan Niche Apps (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Niche Apps (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Split Out Apps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Apps": {
+      "main": [
+        [
+          {
+            "node": "Filter Opportunity >= 50",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Opportunity >= 50": {
+      "main": [
+        [
+          {
+            "node": "Rank Niche Pain Gaps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank Niche Pain Gaps": {
+      "main": [
+        [
+          {
+            "node": "Save Niche Opportunities",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Share ASO Gap Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

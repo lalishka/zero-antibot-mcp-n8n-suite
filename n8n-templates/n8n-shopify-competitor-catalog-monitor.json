@@ -1,0 +1,320 @@
+{
+  "name": "Weekly Shopify Competitor Catalog, Pricing & Ad Pixel Monitor (Apify)",
+  "nodes": [
+    {
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 190,
+        "color": 4,
+        "content": "## Competitor Merchandising & Pricing Tracker\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/shopify-store-intelligence)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/guides/audit-shopify-stores-tech-stack-n8n/)"
+      }
+    },
+    {
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. Runs weekly on competitor storefronts with `extractCatalog: true`."
+      }
+    },
+    {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nLogs `productCount`, `minPrice`, `medianPrice`, `maxPrice`, `newestProductAt`, and `adPixels` to Sheets and posts a Slack merchandising digest."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Weekly Monday 9AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Set Competitor Domains",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-1",
+              "name": "domains",
+              "value": "[\"allbirds.com\",\"brooklinen.com\",\"colourpop.com\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Fetch Catalog & Pixels (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--shopify-store-intelligence.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, extractContacts: false, extractCatalog: true, onlyShopify: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Split Out Stores",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        820,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "stores",
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Summarize Catalog Snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const s = item.json;\n  return {\n    json: {\n      checkedAt: s.enrichedAt,\n      domain: s.domain,\n      storeName: s.storeName,\n      currency: s.currency || 'USD',\n      productCount: s.productCount || 0,\n      minPrice: s.minPrice,\n      medianPrice: s.medianPrice,\n      maxPrice: s.maxPrice,\n      newestProductAt: s.newestProductAt,\n      adPixels: (s.adPixels || []).join(', '),\n      appsCount: s.appsCount,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Append Weekly Snapshot",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Shopify_Competitor_Watch"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Catalog Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1480,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ $json.productCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Post Weekly Merch Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1720,
+        260
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#competitor-watch"
+        },
+        "text": "={{ `📊 *${$json.storeName || $json.domain}*: ${$json.productCount} SKUs | Median $${$json.medianPrice} (${$json.minPrice}–${$json.maxPrice}) | Pixels: ${$json.adPixels || \"none\"}` }}",
+        "otherOptions": {}
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Monday 9AM": {
+      "main": [
+        [
+          {
+            "node": "Set Competitor Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Competitor Domains": {
+      "main": [
+        [
+          {
+            "node": "Fetch Catalog & Pixels (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Catalog & Pixels (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Split Out Stores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Stores": {
+      "main": [
+        [
+          {
+            "node": "Summarize Catalog Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Catalog Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Append Weekly Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Weekly Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Catalog Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catalog Active?": {
+      "main": [
+        [
+          {
+            "node": "Post Weekly Merch Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

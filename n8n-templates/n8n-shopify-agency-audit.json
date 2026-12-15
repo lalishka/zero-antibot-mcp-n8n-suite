@@ -1,70 +1,360 @@
 {
-  "name": "Shopify Agency Pain Signals Audit (Apify)",
+  "name": "Shopify Agency Lead Audit: Apps, Pain Signals & Slack Pitch Alerts (Apify)",
   "nodes": [
     {
-      "id": "setup-note",
-      "name": "Setup Instructions",
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        180,
-        20
+        140,
+        40
       ],
       "parameters": {
-        "width": 740,
-        "height": 150,
+        "width": 420,
+        "height": 190,
         "color": 4,
-        "content": "## Quick Setup (1 Step)\n1. Open the **HTTP Request** node and replace `YOUR_APIFY_TOKEN` in header `Authorization: Bearer YOUR_APIFY_TOKEN`.\n2. Click **Execute Workflow** — Pure Pay-Per-Event ($0 Start Fee, compute included).\n3. Works in **n8n Cloud & Self-Hosted** (no blocked `$env` variables)."
+        "content": "## Shopify Agency Lead Qualification\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/shopify-store-intelligence)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/guides/audit-shopify-stores-tech-stack-n8n/)"
       }
     },
     {
-      "parameters": {},
-      "id": "1",
-      "name": "Manual Trigger",
-      "type": "n8n-nodes-base.manualTrigger",
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        220,
-        240
-      ]
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. $0.007/Shopify store. Non-Shopify sites are skipped automatically at $0.00."
+      }
     },
     {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nScores each Shopify store using `isShopifyPlus`, `productCount`, `medianPrice`, and `agencyPainSignals`, then routes hot agency pitches to Slack + Sheets."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Daily Store Audit",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Read Candidate Stores",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Shopify_Candidates"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Batch Store Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const domains = items.map((i) => String(i.json.domain || '').trim()).filter(Boolean);\nreturn [{ json: { domains: domains.length ? domains : ['allbirds.com', 'brooklinen.com', 'colourpop.com'], extractContacts: true, extractCatalog: true, onlyShopify: true } }];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Enrich Shopify Stores (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        820,
+        320
+      ],
       "parameters": {
         "method": "POST",
         "url": "https://red-homeland--shopify-store-intelligence.apify.actor/enrich",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_APIFY_TOKEN"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
-        "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "{\n  \"domains\": [\"allbirds.com\", \"brooklinen.com\", \"colourpop.com\"],\n  \"extractContacts\": true,\n  \"extractCatalog\": true,\n  \"onlyShopify\": true\n}",
+        "jsonBody": "={{ JSON.stringify($json) }}",
         "options": {
           "timeout": 60000
         }
       },
-      "id": "2",
-      "name": "Enrich Shopify Stores (Apify Standby)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Split Out Stores",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
       "position": [
-        480,
-        240
-      ]
+        1040,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "stores",
+        "options": {}
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Compute Agency Pitch Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const s = item.json;\n  const pain = Array.isArray(s.agencyPainSignals) ? s.agencyPainSignals : [];\n  const pitchScore = (s.isShopifyPlus ? 30 : 15) + ((s.productCount || 0) > 50 ? 20 : 10) + pain.length * 15;\n  return {\n    json: {\n      domain: s.domain,\n      storeName: s.storeName,\n      isShopifyPlus: s.isShopifyPlus,\n      themeName: s.themeName,\n      productCount: s.productCount,\n      medianPrice: s.medianPrice,\n      installedApps: (s.installedApps || []).join(', '),\n      painSignals: pain.join(', '),\n      painCount: pain.length,\n      email: (s.businessEmails && s.businessEmails[0]) || '',\n      pitchScore,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Has Agency Pain Signals?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1480,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ $json.painCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Save Qualified Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1720,
+        200
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Shopify_Qualified"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Alert Agency Sales Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1720,
+        320
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#shopify-leads"
+        },
+        "text": "={{ `🛍️ *${$json.storeName || $json.domain}* (PitchScore: ${$json.pitchScore}, Median: $${$json.medianPrice})\\nPain Signals: ${$json.painSignals}\\nEmail: ${$json.email || \"n/a\"}` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Log Baseline Stores",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1720,
+        440
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Shopify_Baseline"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
     }
   ],
   "connections": {
-    "Manual Trigger": {
+    "Daily Store Audit": {
       "main": [
         [
           {
-            "node": "Enrich Shopify Stores (Apify Standby)",
+            "node": "Read Candidate Stores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Candidate Stores": {
+      "main": [
+        [
+          {
+            "node": "Batch Store Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Store Domains": {
+      "main": [
+        [
+          {
+            "node": "Enrich Shopify Stores (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Shopify Stores (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Split Out Stores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Stores": {
+      "main": [
+        [
+          {
+            "node": "Compute Agency Pitch Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Agency Pitch Score": {
+      "main": [
+        [
+          {
+            "node": "Has Agency Pain Signals?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Agency Pain Signals?": {
+      "main": [
+        [
+          {
+            "node": "Save Qualified Leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Agency Sales Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Baseline Stores",
             "type": "main",
             "index": 0
           }

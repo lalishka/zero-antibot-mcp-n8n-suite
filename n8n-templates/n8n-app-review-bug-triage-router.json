@@ -1,0 +1,376 @@
+{
+  "name": "Own-App Negative Review Triage Router: Bugs -> Engineering, Paywall -> Growth (Apify)",
+  "nodes": [
+    {
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 190,
+        "color": 4,
+        "content": "## Automated App Review Triage\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/app-store-review-intelligence)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/guides/monitor-app-store-google-play-reviews-n8n/)"
+      }
+    },
+    {
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. Polls 1–3 star reviews on your own iOS, Android, and Chrome apps."
+      }
+    },
+    {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nSplits individual `reviews[]` and routes via `Switch` on `painThemes[0]`: Bugs/Regressions -> `#eng-bugs`, Paywall/Pricing -> `#growth-paywall`, Others -> Triage Sheet."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Every 6 Hours Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Set Own App Store URLs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-1",
+              "name": "urls",
+              "value": "[\"https://apps.apple.com/us/app/instagram/id389801252\",\"https://play.google.com/store/apps/details?id=com.whatsapp\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Fetch Low-Star Reviews (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--app-store-review-intelligence.apify.actor/analyze",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: $json.urls, maxReviewsPerApp: 30, minRating: 1, maxRating: 3 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Split Out Apps",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        820,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "apps",
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Split Out Individual Reviews",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "reviews",
+        "options": {}
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Route by Primary Pain Theme",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-1",
+                    "leftValue": "={{ ($json.painThemes || [])[0] || \"\" }}",
+                    "rightValue": "CRASH_OR_BUG",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Crash or Bug"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-2",
+                    "leftValue": "={{ ($json.painThemes || [])[0] || \"\" }}",
+                    "rightValue": "PAYWALL_OR_PRICING",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Paywall or Pricing"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Alert Engineering Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        200
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#eng-bugs"
+        },
+        "text": "={{ `🐛 [${$json.rating}★ v${$json.version || \"?\"}] ${$json.title || \"Bug Report\"}: ${$json.text}` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Alert Growth & Paywall Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        320
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#growth-paywall"
+        },
+        "text": "={{ `💳 [${$json.rating}★] Paywall/Pricing feedback (Churn=${$json.hasChurnIntent}): ${$json.text}` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Log General Triage Reviews",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1520,
+        440
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "App_Review_Triage"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Every 6 Hours Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Own App Store URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Own App Store URLs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Low-Star Reviews (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Low-Star Reviews (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Split Out Apps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Apps": {
+      "main": [
+        [
+          {
+            "node": "Split Out Individual Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Individual Reviews": {
+      "main": [
+        [
+          {
+            "node": "Route by Primary Pain Theme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Primary Pain Theme": {
+      "main": [
+        [
+          {
+            "node": "Alert Engineering Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Growth & Paywall Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log General Triage Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,428 @@
+{
+  "name": "ATS Hiring Signals -> B2B Domain & Email Deliverability Enriched Outbound (Apify)",
+  "nodes": [
+    {
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 190,
+        "color": 4,
+        "content": "## Cross-Actor Hiring + Enrichment Outbound\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/ats-career-jobs-scraper)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/guides/scrape-greenhouse-lever-ashby-jobs-n8n/)"
+      }
+    },
+    {
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. Uses one Apify Bearer credential across both ATS Jobs and B2B Domain Tech APIs."
+      }
+    },
+    {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nFinds companies actively hiring engineering/GTM roles, deduplicates their domains, enriches MX/SPF/DMARC + tech stack, and routes `leadScore >= 40` to CRM Sheets & Slack."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Weekday Morning Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Set Target Accounts",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-1",
+              "name": "targets",
+              "value": "[\"stripe.com\",\"linear.app\",\"notion.so\",\"figma.com\"]",
+              "type": "array"
+            },
+            {
+              "id": "assign-2",
+              "name": "keywords",
+              "value": "[\"engineer\",\"revops\",\"growth\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Scan 9 ATS Boards",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--ats-career-jobs-scraper.apify.actor/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ targets: $json.targets, keywords: $json.keywords, maxJobsPerCompany: 10 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Split Out Jobs",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        820,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Dedupe Hiring Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const byDomain = new Map();\nfor (const item of items) {\n  const j = item.json;\n  const d = (j.companyDomain || '').toLowerCase().trim();\n  if (!d) continue;\n  const prev = byDomain.get(d) || { domain: d, company: j.company, openRoles: 0, sampleTitles: [] };\n  prev.openRoles += 1;\n  if (prev.sampleTitles.length < 3) prev.sampleTitles.push(j.title);\n  byDomain.set(d, prev);\n}\nreturn [{ json: { domains: Array.from(byDomain.keys()), hiringMap: Object.fromEntries(byDomain) } }];"
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Any Hiring Domains?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ $json.domains }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Enrich Domain & Email Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        260
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--b2b-domain-email-tech-api.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, inspectWebsite: true, extractContacts: true, skipUnreachable: true, minLeadScore: 40 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Split Enriched Accounts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        260
+      ],
+      "parameters": {
+        "fieldToSplitOut": "domains",
+        "options": {}
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Filter MX & LeadScore >= 40",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.leadScore }}",
+              "rightValue": 40,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Save Hot Accounts to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2140,
+        200
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Hiring_Enriched_ICP"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n11",
+      "name": "Ping Outbound Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2140,
+        360
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#outbound-triggers"
+        },
+        "text": "={{ `🔥 *${$json.companyTitle || $json.domain}* (LeadScore ${$json.leadScore}, MX: ${$json.emailProvider})\\nTech: ${(($json.technologies || []).slice(0, 5)).join(\", \")}\\nEmails: ${(($json.emails || []).join(\", \")) || \"none\"}` }}",
+        "otherOptions": {}
+      }
+    }
+  ],
+  "connections": {
+    "Weekday Morning Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Target Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Target Accounts": {
+      "main": [
+        [
+          {
+            "node": "Scan 9 ATS Boards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan 9 ATS Boards": {
+      "main": [
+        [
+          {
+            "node": "Split Out Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Jobs": {
+      "main": [
+        [
+          {
+            "node": "Dedupe Hiring Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Hiring Domains": {
+      "main": [
+        [
+          {
+            "node": "Any Hiring Domains?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Hiring Domains?": {
+      "main": [
+        [
+          {
+            "node": "Enrich Domain & Email Health",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Enrich Domain & Email Health": {
+      "main": [
+        [
+          {
+            "node": "Split Enriched Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Enriched Accounts": {
+      "main": [
+        [
+          {
+            "node": "Filter MX & LeadScore >= 40",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter MX & LeadScore >= 40": {
+      "main": [
+        [
+          {
+            "node": "Save Hot Accounts to Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Ping Outbound Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,311 @@
+{
+  "name": "Form-Triggered Tech Stack Qualifier & Personalized Gmail Pitch Drafter (Apify)",
+  "nodes": [
+    {
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 190,
+        "color": 4,
+        "content": "## Tech Stack & B2B Signals Outreach\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/b2b-domain-email-tech-api)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/alternatives/builtwith-apollo-alternative-domain-tech-api/)"
+      }
+    },
+    {
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. Submit target domains in the n8n Form; dead domains are skipped at $0."
+      }
+    },
+    {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nFilters accounts with `techCount >= 3`, builds personalized outreach copy referencing detected SaaS tools + `b2bSignals`, and creates Gmail drafts."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Domain Qualifier Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "formTitle": "B2B Tech Stack Qualifier",
+        "formDescription": "Paste comma-separated company domains to enrich and draft outreach.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Domains (comma-separated)",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Your Product Pitch",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Parse Domain List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const raw = String($json['Domains (comma-separated)'] || 'stripe.com,linear.app');\nconst domains = raw.split(',').map((s) => s.trim()).filter(Boolean);\nreturn [{ json: { domains, pitch: String($json['Your Product Pitch'] || 'We help B2B teams automate outbound.') } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Detect Tech Stack (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--b2b-domain-email-tech-api.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, inspectWebsite: true, extractContacts: true, skipUnreachable: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Split Out Domains",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        820,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "domains",
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Filter Active Tech >= 3",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.techCount }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Draft Personalized Angle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const d = item.json;\n  const to = (d.emails && d.emails[0]) || ('hello@' + d.domain);\n  const stack = (d.technologies || []).slice(0, 5).join(', ');\n  const signals = (d.b2bSignals || []).join(', ');\n  return {\n    json: {\n      domain: d.domain,\n      company: d.companyTitle || d.domain,\n      to,\n      leadScore: d.leadScore,\n      subject: 'Quick question about ' + (d.companyTitle || d.domain) + ' stack',\n      body: 'Hi team,\\n\\nNoticed you run ' + stack + ' (' + signals + '). Thought this might help your team.\\n\\nBest,',\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Create Gmail Outreach Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1500,
+        240
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "sendTo": "={{ $json.to }}"
+        }
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Log Drafted Prospects",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1500,
+        400
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tech_Stack_Outreach"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Domain Qualifier Form": {
+      "main": [
+        [
+          {
+            "node": "Parse Domain List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Domain List": {
+      "main": [
+        [
+          {
+            "node": "Detect Tech Stack (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Tech Stack (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Split Out Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Domains": {
+      "main": [
+        [
+          {
+            "node": "Filter Active Tech >= 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Active Tech >= 3": {
+      "main": [
+        [
+          {
+            "node": "Draft Personalized Angle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Personalized Angle": {
+      "main": [
+        [
+          {
+            "node": "Create Gmail Outreach Draft",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Drafted Prospects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

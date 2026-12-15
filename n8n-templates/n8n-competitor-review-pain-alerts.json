@@ -1,70 +1,360 @@
 {
-  "name": "Competitor App Store, Play & Chrome Review Pain Alerts (Apify)",
+  "name": "3-Store Competitor 1-Star Review Pain & Churn Alerts (iOS, Android, Chrome, Apify)",
   "nodes": [
     {
-      "id": "setup-note",
-      "name": "Setup Instructions",
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        180,
-        20
+        140,
+        40
       ],
       "parameters": {
-        "width": 740,
-        "height": 150,
+        "width": 420,
+        "height": 190,
         "color": 4,
-        "content": "## Quick Setup (1 Step)\n1. Open the **HTTP Request** node and replace `YOUR_APIFY_TOKEN` in header `Authorization: Bearer YOUR_APIFY_TOKEN`.\n2. Click **Execute Workflow** — Pure Pay-Per-Event ($0 Start Fee, compute included).\n3. Works in **n8n Cloud & Self-Hosted** (no blocked `$env` variables)."
+        "content": "## Competitor Review Pain Intelligence\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/app-store-review-intelligence)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/guides/monitor-app-store-google-play-reviews-n8n/)"
       }
     },
     {
-      "parameters": {},
-      "id": "1",
-      "name": "Manual Trigger",
-      "type": "n8n-nodes-base.manualTrigger",
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        220,
-        240
-      ]
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. $0.008/app + $0.0008/review across Apple App Store, Google Play & Chrome Web Store."
+      }
     },
     {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nChecks `churnIntentCount` and `opportunityScore >= 60`; routes high-opportunity competitor pain to Slack + Sheets."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Daily Competitor Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Read Competitor Store URLs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Competitor_Apps"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Build 3-Store Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const urls = items.map((i) => String(i.json.url || '').trim()).filter(Boolean);\nreturn [{ json: { urls: urls.length ? urls : ['https://apps.apple.com/us/app/instagram/id389801252', 'https://play.google.com/store/apps/details?id=com.whatsapp', 'https://chromewebstore.google.com/detail/grammarly/kbfnbcaeplbcioakkpcpgfkobkghlhen'], maxReviewsPerApp: 25, minRating: 1, maxRating: 2 } }];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Analyze 3-Store Reviews (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        820,
+        320
+      ],
       "parameters": {
         "method": "POST",
         "url": "https://red-homeland--app-store-review-intelligence.apify.actor/analyze",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_APIFY_TOKEN"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
-        "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "{\n  \"urls\": [\n    \"https://apps.apple.com/us/app/instagram/id389801252\",\n    \"https://play.google.com/store/apps/details?id=com.whatsapp\",\n    \"https://chromewebstore.google.com/detail/grammarly/kbfnbcaeplbcioakkpcpgfkobkghlhen\"\n  ],\n  \"maxReviewsPerApp\": 25,\n  \"minRating\": 1,\n  \"maxRating\": 5\n}",
+        "jsonBody": "={{ JSON.stringify($json) }}",
         "options": {
           "timeout": 60000
         }
       },
-      "id": "2",
-      "name": "Analyze 3-Store Competitors (Apify Standby)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Split Out Apps",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
       "position": [
-        480,
-        240
-      ]
+        1040,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "apps",
+        "options": {}
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Extract Churn & Pain Themes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const a = item.json;\n  const complaint = (a.sampleComplaints && a.sampleComplaints[0]) ? a.sampleComplaints[0].excerpt : '';\n  return {\n    json: {\n      store: a.store,\n      name: a.name,\n      rating: a.rating,\n      reviewsAnalyzed: a.reviewsAnalyzed,\n      negativeSharePct: a.negativeSharePct,\n      churnIntentCount: a.churnIntentCount || 0,\n      opportunityScore: a.opportunityScore || 0,\n      topPainThemes: (a.topPainThemes || []).join(', '),\n      sampleComplaint: complaint,\n      storeUrl: a.storeUrl,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n7",
+      "name": "High Churn Opportunity?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1480,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ $json.opportunityScore }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Alert Product & Growth Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1720,
+        200
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#competitor-pain"
+        },
+        "text": "={{ `📱 *${$json.name}* (${$json.store}) OpportunityScore: ${$json.opportunityScore} | Churn signals: ${$json.churnIntentCount}\\nTop Pain: ${$json.topPainThemes}\\n\"${$json.sampleComplaint}\"` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Save High-Opportunity Pain",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1720,
+        320
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "High_Pain_Apps"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Log Baseline App Metrics",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1720,
+        440
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Baseline_Apps"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
     }
   ],
   "connections": {
-    "Manual Trigger": {
+    "Daily Competitor Check": {
       "main": [
         [
           {
-            "node": "Analyze 3-Store Competitors (Apify Standby)",
+            "node": "Read Competitor Store URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Competitor Store URLs": {
+      "main": [
+        [
+          {
+            "node": "Build 3-Store Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build 3-Store Payload": {
+      "main": [
+        [
+          {
+            "node": "Analyze 3-Store Reviews (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze 3-Store Reviews (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Split Out Apps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Apps": {
+      "main": [
+        [
+          {
+            "node": "Extract Churn & Pain Themes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Churn & Pain Themes": {
+      "main": [
+        [
+          {
+            "node": "High Churn Opportunity?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Churn Opportunity?": {
+      "main": [
+        [
+          {
+            "node": "Alert Product & Growth Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save High-Opportunity Pain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Baseline App Metrics",
             "type": "main",
             "index": 0
           }

@@ -1,0 +1,354 @@
+{
+  "name": "Inbound Creator Application Qualifier: Tier A/B/C Partner Router (Apify)",
+  "nodes": [
+    {
+      "id": "sticky-overview",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 190,
+        "color": 4,
+        "content": "## Creator Partner Application Qualifier\n- **Zero-Antibot API:** [Apify Store](https://apify.com/red_homeland/link-in-bio-creator-enricher)\n- **Pure Pay-Per-Event:** $0 actor start fee, $0 on 404/empty targets\n- **Setup Guide:** [Documentation](https://mcp.cheapaiapi.com/guides/enrich-linktree-beacons-creator-emails-n8n/)"
+      }
+    },
+    {
+      "id": "sticky-auth",
+      "name": "1-Step Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 190,
+        "color": 5,
+        "content": "## Authentication (n8n Cloud Safe)\n1. Create a **Bearer Auth** credential in n8n (`httpBearerAuth`) with your Apify API token.\n2. Select it in the HTTP Request node(s).\n3. Triggered when a creator submits their link-in-bio URL via n8n Form."
+      }
+    },
+    {
+      "id": "sticky-routing",
+      "name": "Downstream Filtering & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 190,
+        "color": 6,
+        "content": "## Output Routing\nEnriches `socialPlatformsCount`, `mediaKitOrBookingUrls`, and `monetizationScore`, assigns Tier A/B/C, and routes via `Switch` to Slack, CRM Sheets, or Gmail follow-up."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Creator Application Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        320
+      ],
+      "parameters": {
+        "formTitle": "Apply to Creator Program",
+        "formDescription": "Share your link-in-bio URL so we can review your partnership tier.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Link-in-Bio URL",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Content Niche",
+              "fieldType": "text",
+              "requiredField": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Enrich Applicant Bio (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--link-in-bio-creator-enricher.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: [$json[\"Link-in-Bio URL\"]], followContactLinks: true, skipUnreachable: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Split Out Profile",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "fieldToSplitOut": "profiles",
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Assign Partner Tier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const p = item.json;\n  const score = (p.monetizationScore || 0) + (p.socialPlatformsCount || 0) * 8 + ((p.mediaKitOrBookingUrls || []).length ? 15 : 0);\n  const tier = score >= 70 ? 'Tier A' : score >= 40 ? 'Tier B' : 'Tier C';\n  return {\n    json: {\n      creator: p.displayName || p.handle || p.url,\n      url: p.url,\n      email: (p.businessEmails && p.businessEmails[0]) || '',\n      socialPlatformsCount: p.socialPlatformsCount || 0,\n      monetizationScore: p.monetizationScore || 0,\n      partnerScore: score,\n      tier,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Route by Partner Tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1040,
+        320
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-1",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "Tier A",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Tier A VIP"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-2",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "Tier B",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Tier B Standard"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Ping VIP Partnerships",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        180
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#vip-creators"
+        },
+        "text": "={{ `🌟 VIP Creator Application (*Tier A*, Score ${$json.partnerScore}): ${$json.creator} — ${$json.url} (${$json.email || \"no email\"})` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Save to Partner CRM",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1280,
+        320
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Creator_Applications"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Draft Follow-Up Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1280,
+        460
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ \"Thanks for applying to our Creator Program, \" + $json.creator }}",
+        "emailType": "text",
+        "message": "={{ \"Hi \" + $json.creator + \",\\n\\nThanks for submitting your profile (\" + $json.url + \"). Could you reply with your media kit and recent view counts?\\n\\nBest,\" }}",
+        "options": {
+          "sendTo": "={{ $json.email || \"partnerships@example.com\" }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Creator Application Form": {
+      "main": [
+        [
+          {
+            "node": "Enrich Applicant Bio (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Applicant Bio (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Split Out Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Profile": {
+      "main": [
+        [
+          {
+            "node": "Assign Partner Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Partner Tier": {
+      "main": [
+        [
+          {
+            "node": "Route by Partner Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Partner Tier": {
+      "main": [
+        [
+          {
+            "node": "Ping VIP Partnerships",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save to Partner CRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to Partner CRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft Follow-Up Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,6 +1,6 @@
 # Zero-Antibot B2B Data APIs & Native MCP Servers (`red_homeland` Suite)
 
-**5 Production Actors Live Now on Apify Store** (+ **29 Additional Actors Rolling Out** as monthly Apify publication slots unlock) built for **Claude, Cursor, LangGraph, n8n, and Make**.
+**5 Production Actors Live Now on Apify Store** (+ **29 Additional Actors Rolling Out** as monthly Apify publication slots unlock) with **15 production-grade n8n v2 workflows (3 per live actor)** and Native MCP configs for **Claude, Cursor, LangGraph, n8n, and Make**.
 
 > **Live Interactive Catalog & Guides:** [https://mcp.cheapaiapi.com](https://mcp.cheapaiapi.com)
 
@@ -40,20 +40,47 @@ curl -s -X POST "https://red-homeland--b2b-domain-email-tech-api.apify.actor/enr
   -d '{"domains":["stripe.com","linear.app"],"inspectWebsite":true,"extractContacts":true,"skipUnreachable":true}'
 ```
 
-### 3. Plug-and-Play n8n Workflows (5 Tested Live JSON Templates)
-Import any workflow from [`n8n-templates/`](./n8n-templates/) directly into **n8n v2+**, open the HTTP Request node, and paste your `Bearer YOUR_APIFY_TOKEN` header.
+### 3. Production-Grade n8n v2 Workflows (15 Ready JSON Pipelines — 3 per Live Actor)
+Import any workflow from [`n8n-templates/`](./n8n-templates/) into **n8n v2+**. Every workflow includes **8–11 functional nodes**, **3 color-coded setup notes**, and uses n8n's native **`httpBearerAuth`** credential (create a **Bearer Auth** credential with your Apify API token once—works in n8n Cloud and Self-Hosted with zero `$env` errors).
 
 ---
 
-## Live Now on Apify Store (5 Production Actors)
+## Live Now on Apify Store (5 Production Actors + 15 n8n Workflows)
 
-| Actor | Standby Endpoint | Pure PPE Price | Replaces SaaS | n8n Template |
-| :--- | :--- | :--- | :--- | :--- |
-| [Multi-ATS Career Site & Hiring Signals API](https://apify.com/red_homeland/ats-career-jobs-scraper) | `POST /jobs` | `$0.002` / job, `$0.003` / board | LinkedIn Recruiter / Clay (`$149–$499/mo`) | [JSON](./n8n-templates/n8n-hiring-signals-alerts.json) |
-| [B2B Domain, Email Health & Tech Stack API](https://apify.com/red_homeland/b2b-domain-email-tech-api) | `POST /enrich` | `$0.006` / domain | BuiltWith / Apollo (`$149–$295/mo`) | [JSON](./n8n-templates/n8n-b2b-lead-enrichment.json) |
-| [Shopify Store Intelligence & Tech Stack API](https://apify.com/red_homeland/shopify-store-intelligence) | `POST /enrich` | `$0.007` / store | StoreLeads (`$75–$250/mo`) | [JSON](./n8n-templates/n8n-shopify-agency-audit.json) |
-| [App Store, Google Play & Chrome Store Intel API](https://apify.com/red_homeland/app-store-review-intelligence) | `POST /analyze` | `$0.008` / app, `$0.0008` / review | SensorTower / Appfigures (`$99–$399/mo`) | [JSON](./n8n-templates/n8n-competitor-review-pain-alerts.json) |
-| [Link-in-Bio & Creator Contact Enricher API](https://apify.com/red_homeland/link-in-bio-creator-enricher) | `POST /enrich` | `$0.006` / profile | Modash / HypeAuditor (`$199–$399/mo`) | [JSON](./n8n-templates/n8n-creator-bio-enrichment.json) |
+### 1. [Multi-ATS Career Site & Hiring Signals API](https://apify.com/red_homeland/ats-career-jobs-scraper) — `POST /jobs` · `$0.002/job + $0.003/board`
+- **Replaces:** LinkedIn Recruiter / Clay (`$149–$499/mo`)
+- **Templates:**
+  1. [Daily ATS Hiring Signals -> Slack & Sheets](./n8n-templates/n8n-hiring-signals-alerts.json) (`9` nodes)
+  2. [Cross-Actor: ATS Hiring -> B2B Domain & MX Enriched Outbound](./n8n-templates/n8n-ats-hiring-to-b2b-enriched-outbound.json) (`11` nodes)
+  3. [On-Demand Recruiting Radar Webhook API](./n8n-templates/n8n-ats-webhook-recruiting-radar.json) (`8` nodes)
+
+### 2. [B2B Domain, Email Health & Tech Stack API](https://apify.com/red_homeland/b2b-domain-email-tech-api) — `POST /enrich` · `$0.006/domain`
+- **Replaces:** BuiltWith / Apollo (`$149–$295/mo`)
+- **Templates:**
+  1. [Inbound Lead Webhook Scoring & ICP Router](./n8n-templates/n8n-b2b-lead-enrichment.json) (`9` nodes)
+  2. [Google Sheets Batch Email Hygiene & DMARC Cleaner](./n8n-templates/n8n-b2b-sheets-batch-email-hygiene.json) (`9` nodes)
+  3. [Form-Triggered Tech Stack Qualifier & Gmail Pitch Drafter](./n8n-templates/n8n-b2b-tech-stack-competitor-qualifier.json) (`8` nodes)
+
+### 3. [Shopify Store Intelligence & Tech Stack API](https://apify.com/red_homeland/shopify-store-intelligence) — `POST /enrich` · `$0.007/store`
+- **Replaces:** StoreLeads (`$75–$250/mo`)
+- **Templates:**
+  1. [Shopify Agency Pain-Signal Audit -> Slack & Sheets](./n8n-templates/n8n-shopify-agency-audit.json) (`10` nodes)
+  2. [Missing Klaviyo / Recharge Retention Gap Outreach Drafter](./n8n-templates/n8n-shopify-missing-klaviyo-recharge-outreach.json) (`8` nodes)
+  3. [Weekly Competitor Catalog, Pricing & Ad Pixel Monitor](./n8n-templates/n8n-shopify-competitor-catalog-monitor.json) (`8` nodes)
+
+### 4. [App Store, Google Play & Chrome Store Intel API](https://apify.com/red_homeland/app-store-review-intelligence) — `POST /analyze` · `$0.008/app + $0.0008/review`
+- **Replaces:** SensorTower / Appfigures (`$99–$399/mo`)
+- **Templates:**
+  1. [3-Store Competitor 1-Star Review Pain & Churn Alerts](./n8n-templates/n8n-competitor-review-pain-alerts.json) (`10` nodes)
+  2. [Own-App Review Triage Router (Bugs -> Eng, Paywall -> Growth)](./n8n-templates/n8n-app-review-bug-triage-router.json) (`9` nodes)
+  3. [iOS ASO Niche Opportunity & Complaint Scanner](./n8n-templates/n8n-aso-niche-opportunity-scanner.json) (`8` nodes)
+
+### 5. [Link-in-Bio & Creator Contact Enricher API](https://apify.com/red_homeland/link-in-bio-creator-enricher) — `POST /enrich` · `$0.006/profile`
+- **Replaces:** Modash / HypeAuditor (`$199–$399/mo`)
+- **Templates:**
+  1. [Creator Bio Enrichment & Personalized Sponsor Gmail Drafter](./n8n-templates/n8n-creator-bio-enrichment.json) (`10` nodes)
+  2. [Weekly Creator Brand-Deal, Affiliate & Monetization Tracker](./n8n-templates/n8n-creator-sponsor-brand-tracker.json) (`9` nodes)
+  3. [Inbound Creator Application Tier A/B/C Qualifier](./n8n-templates/n8n-creator-inbound-webhook-qualifier.json) (`8` nodes)
 
 ---
 
