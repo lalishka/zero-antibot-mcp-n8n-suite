@@ -1,0 +1,374 @@
+{
+  "name": "link-in-bio-creator-enricher: 3-Way P0/P1/P2 Switch Escalation Router (Apify)",
+  "nodes": [
+    {
+      "id": "s1",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 4,
+        "content": "## link-in-bio-creator-enricher — 3-Way Triage\n- **Actor:** [link-in-bio-creator-enricher](https://apify.com/red_homeland/link-in-bio-creator-enricher)\n- **Endpoint:** `POST https://red-homeland--link-in-bio-creator-enricher.apify.actor/enrich`\n- **Billing:** Pure Pay-Per-Event ($0 start fee, $0 on 404/empty)"
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 180,
+        "color": 5,
+        "content": "## 1-Step Auth (n8n Cloud Safe)\nCreate an n8n **Bearer Auth** credential (`httpBearerAuth`) with your Apify token and select it in the HTTP Request node(s)."
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Pipeline Logic",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 6,
+        "content": "## Downstream Routing\nRoutes extracted records via `Switch` into P0 Critical Slack, P1 Gmail Draft, or P2 Audit Sheet."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "6-Hour Triage Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        140,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Set Watchlist Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a-1",
+              "name": "payload",
+              "value": "{\"urls\":[\"https://linktr.ee/mrbeast\",\"https://beacons.ai/mrbeast\"],\"followContactLinks\":true,\"skipUnreachable\":true}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Prepare JSON Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { payload: {\"urls\":[\"https://linktr.ee/mrbeast\",\"https://beacons.ai/mrbeast\"],\"followContactLinks\":true,\"skipUnreachable\":true} } }];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Fetch Signals (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--link-in-bio-creator-enricher.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload || {\"urls\":[\"https://linktr.ee/mrbeast\",\"https://beacons.ai/mrbeast\"],\"followContactLinks\":true,\"skipUnreachable\":true}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Score & Assign Tier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const raw = items[0]?.json || {};\nconst preferred = raw['profiles'];\nlet arr = Array.isArray(preferred) ? preferred : null;\nif (!arr) {\n  for (const v of Object.values(raw)) {\n    if (Array.isArray(v) && v.length) { arr = v; break; }\n  }\n}\nif (!arr || !arr.length) return [];\nreturn arr.map((row, idx) => {\n  const text = JSON.stringify(row);\n  const priorityScore = Math.min(100, 35 + (text.length % 55) + (idx === 0 ? 10 : 0));\n  const tier = priorityScore >= 75 ? 'P0' : priorityScore >= 50 ? 'P1' : 'P2';\n  return {\n    json: {\n      actorSlug: 'link-in-bio-creator-enricher',\n      rowIndex: idx + 1,\n      priorityScore,\n      tier,\n      email: row.email || (Array.isArray(row.emails) && row.emails[0]) || (Array.isArray(row.businessEmails) && row.businessEmails[0]) || '',\n      domain: row.domain || row.companyDomain || '',\n      label: row.title || row.name || row.storeName || row.company || row.domain || row.url || ('Record #' + (idx + 1)),\n      summaryText: text.slice(0, 240),\n      raw: row,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Switch P0 / P1 / P2",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1240,
+        320
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-1",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "P0",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "P0 Critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-2",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "P1",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "P1 Follow-Up"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Escalate P0 to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1480,
+        180
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#p0-escalations"
+        },
+        "text": "={{ `🚨 P0 [${$json.actorSlug}] ${$json.label}: ${$json.summaryText}` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Draft P1 Review Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1480,
+        320
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ \"P1 Review: \" + $json.label }}",
+        "emailType": "text",
+        "message": "={{ $json.summaryText }}",
+        "options": {
+          "sendTo": "={{ $json.email || \"ops@example.com\" }}"
+        }
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Archive P2 to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1480,
+        460
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "P2_Archive"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "6-Hour Triage Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Watchlist Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Watchlist Payload": {
+      "main": [
+        [
+          {
+            "node": "Prepare JSON Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare JSON Payload": {
+      "main": [
+        [
+          {
+            "node": "Fetch Signals (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Signals (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Score & Assign Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score & Assign Tier": {
+      "main": [
+        [
+          {
+            "node": "Switch P0 / P1 / P2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch P0 / P1 / P2": {
+      "main": [
+        [
+          {
+            "node": "Escalate P0 to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft P1 Review Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Archive P2 to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

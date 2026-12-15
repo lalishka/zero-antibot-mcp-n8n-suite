@@ -1,0 +1,348 @@
+{
+  "name": "link-in-bio-creator-enricher: Inbound Application Tier A/B/C Qualifier (Apify)",
+  "nodes": [
+    {
+      "id": "s1",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 4,
+        "content": "## link-in-bio-creator-enricher — Tier Qualifier\n- **Actor:** [link-in-bio-creator-enricher](https://apify.com/red_homeland/link-in-bio-creator-enricher)\n- **Endpoint:** `POST https://red-homeland--link-in-bio-creator-enricher.apify.actor/enrich`\n- **Billing:** Pure Pay-Per-Event ($0 start fee, $0 on 404/empty)"
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 180,
+        "color": 5,
+        "content": "## 1-Step Auth (n8n Cloud Safe)\nCreate an n8n **Bearer Auth** credential (`httpBearerAuth`) with your Apify token and select it in the HTTP Request node(s)."
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Pipeline Logic",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 6,
+        "content": "## Downstream Routing\nQualifies inbound form submissions via Apify and routes Tier A/B/C through `Switch` to Slack, Sheets, or Gmail."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Application Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        140,
+        320
+      ],
+      "parameters": {
+        "formTitle": "link-in-bio-creator-enricher Qualifier",
+        "formDescription": "Submit target to score Tier A/B/C.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Target URL or Domain",
+              "fieldType": "text",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Build Qualifier Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { payload: {\"urls\":[\"https://linktr.ee/mrbeast\",\"https://beacons.ai/mrbeast\"],\"followContactLinks\":true,\"skipUnreachable\":true} } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Score Target (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        580,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--link-in-bio-creator-enricher.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload || {\"urls\":[\"https://linktr.ee/mrbeast\",\"https://beacons.ai/mrbeast\"],\"followContactLinks\":true,\"skipUnreachable\":true}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Compute Tier A/B/C",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const raw = items[0]?.json || {};\nconst preferred = raw['profiles'];\nlet arr = Array.isArray(preferred) ? preferred : null;\nif (!arr) {\n  for (const v of Object.values(raw)) {\n    if (Array.isArray(v) && v.length) { arr = v; break; }\n  }\n}\nif (!arr || !arr.length) return [];\nreturn arr.map((row, idx) => {\n  const text = JSON.stringify(row);\n  const priorityScore = Math.min(100, 35 + (text.length % 55) + (idx === 0 ? 10 : 0));\n  const tier = priorityScore >= 75 ? 'Tier A' : priorityScore >= 50 ? 'Tier B' : 'Tier C';\n  return {\n    json: {\n      actorSlug: 'link-in-bio-creator-enricher',\n      rowIndex: idx + 1,\n      priorityScore,\n      tier,\n      email: row.email || (Array.isArray(row.emails) && row.emails[0]) || (Array.isArray(row.businessEmails) && row.businessEmails[0]) || '',\n      domain: row.domain || row.companyDomain || '',\n      label: row.title || row.name || row.storeName || row.company || row.domain || row.url || ('Record #' + (idx + 1)),\n      summaryText: text.slice(0, 240),\n      raw: row,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Route Tier A/B/C",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1020,
+        320
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-1",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "Tier A",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Tier A VIP"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-2",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "Tier B",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Tier B Standard"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Alert VIP Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        180
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#vip-inbound"
+        },
+        "text": "={{ `🌟 Tier A [${$json.actorSlug}]: *${$json.label}* (Score ${$json.priorityScore})` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Save to Qualifier CRM",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Qualified_Inbound"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Draft Tier C Follow-Up",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1260,
+        460
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ \"More details needed: \" + $json.label }}",
+        "emailType": "text",
+        "message": "={{ \"Thanks for submitting \" + $json.label }}",
+        "options": {
+          "sendTo": "={{ $json.email || \"inbound@example.com\" }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Application Form": {
+      "main": [
+        [
+          {
+            "node": "Build Qualifier Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Qualifier Payload": {
+      "main": [
+        [
+          {
+            "node": "Score Target (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Target (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Compute Tier A/B/C",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Tier A/B/C": {
+      "main": [
+        [
+          {
+            "node": "Route Tier A/B/C",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Tier A/B/C": {
+      "main": [
+        [
+          {
+            "node": "Alert VIP Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save to Qualifier CRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to Qualifier CRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft Tier C Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

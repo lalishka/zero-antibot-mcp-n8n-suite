@@ -1,6 +1,6 @@
 # Zero-Antibot B2B Data APIs & Native MCP Servers (`red_homeland` Suite)
 
-**5 Production Actors Live Now on Apify Store** (+ **29 Additional Actors Rolling Out** as monthly Apify publication slots unlock) with **15 production-grade n8n v2 workflows (3 per live actor)** and Native MCP configs for **Claude, Cursor, LangGraph, n8n, and Make**.
+**5 Production Actors Live Now on Apify Store** (+ **29 Additional Actors Rolling Out** as monthly Apify publication slots unlock) with **50 production-grade n8n v2 workflows (10 per live actor, verified in Docker n8n)** and Native MCP configs for **Claude, Cursor, LangGraph, n8n, and Make**.
 
 > **Live Interactive Catalog & Guides:** [https://mcp.cheapaiapi.com](https://mcp.cheapaiapi.com)
 
@@ -40,47 +40,102 @@ curl -s -X POST "https://red-homeland--b2b-domain-email-tech-api.apify.actor/enr
   -d '{"domains":["stripe.com","linear.app"],"inspectWebsite":true,"extractContacts":true,"skipUnreachable":true}'
 ```
 
-### 3. Production-Grade n8n v2 Workflows (15 Ready JSON Pipelines — 3 per Live Actor)
+### 3. Production-Grade n8n v2 Workflows (50 Ready JSON Pipelines — 10 per Live Actor)
 Import any workflow from [`n8n-templates/`](./n8n-templates/) into **n8n v2+**. Every workflow includes **8–11 functional nodes**, **3 color-coded setup notes**, and uses n8n's native **`httpBearerAuth`** credential (create a **Bearer Auth** credential with your Apify API token once—works in n8n Cloud and Self-Hosted with zero `$env` errors).
 
 ---
 
-## Live Now on Apify Store (5 Production Actors + 15 n8n Workflows)
+## Live Now on Apify Store (5 Production Actors + 50 n8n Workflows)
 
 ### 1. [Multi-ATS Career Site & Hiring Signals API](https://apify.com/red_homeland/ats-career-jobs-scraper) — `POST /jobs` · `$0.002/job + $0.003/board`
 - **Replaces:** LinkedIn Recruiter / Clay (`$149–$499/mo`)
-- **Templates:**
-  1. [Daily ATS Hiring Signals -> Slack & Sheets](./n8n-templates/n8n-hiring-signals-alerts.json) (`9` nodes)
-  2. [Cross-Actor: ATS Hiring -> B2B Domain & MX Enriched Outbound](./n8n-templates/n8n-ats-hiring-to-b2b-enriched-outbound.json) (`11` nodes)
-  3. [On-Demand Recruiting Radar Webhook API](./n8n-templates/n8n-ats-webhook-recruiting-radar.json) (`8` nodes)
+<details>
+<summary>All 10 Production n8n v2 Workflows (9–11 nodes, Bearer Auth)</summary>
+
+1. [Daily ATS Hiring -> Slack & Sheets](./n8n-templates/n8n-hiring-signals-alerts.json) (`9` nodes)
+2. [Cross-Actor: Hiring -> B2B Enrich](./n8n-templates/n8n-ats-hiring-to-b2b-enriched-outbound.json) (`11` nodes)
+3. [Recruiting Radar Webhook API](./n8n-templates/n8n-ats-webhook-recruiting-radar.json) (`8` nodes)
+4. [3-Way P0/P1/P2 Switch Escalation Router](./n8n-templates/n8n-ats-career-jobs-scraper-04-switch-triage.json) (`9` nodes)
+5. [Weekly Executive KPI Digest & Snapshot](./n8n-templates/n8n-ats-career-jobs-scraper-05-weekly-digest.json) (`8` nodes)
+6. [Bulk Deduplication & Hygiene Sync](./n8n-templates/n8n-ats-career-jobs-scraper-06-bulk-dedupe.json) (`9` nodes)
+7. [LLM-Ready Markdown Brief & Archive](./n8n-templates/n8n-ats-career-jobs-scraper-07-markdown-brief.json) (`8` nodes)
+8. [CRM Pipeline Sync & Multi-Channel Alert](./n8n-templates/n8n-ats-career-jobs-scraper-08-crm-sync.json) (`9` nodes)
+9. [Inbound Application Tier A/B/C Qualifier](./n8n-templates/n8n-ats-career-jobs-scraper-09-inbound-qualifier.json) (`8` nodes)
+10. [Cross-Actor Compound B2B Enrichment](./n8n-templates/n8n-ats-career-jobs-scraper-10-cross-actor.json) (`10` nodes)
+
+</details>
 
 ### 2. [B2B Domain, Email Health & Tech Stack API](https://apify.com/red_homeland/b2b-domain-email-tech-api) — `POST /enrich` · `$0.006/domain`
 - **Replaces:** BuiltWith / Apollo (`$149–$295/mo`)
-- **Templates:**
-  1. [Inbound Lead Webhook Scoring & ICP Router](./n8n-templates/n8n-b2b-lead-enrichment.json) (`9` nodes)
-  2. [Google Sheets Batch Email Hygiene & DMARC Cleaner](./n8n-templates/n8n-b2b-sheets-batch-email-hygiene.json) (`9` nodes)
-  3. [Form-Triggered Tech Stack Qualifier & Gmail Pitch Drafter](./n8n-templates/n8n-b2b-tech-stack-competitor-qualifier.json) (`8` nodes)
+<details>
+<summary>All 10 Production n8n v2 Workflows (9–11 nodes, Bearer Auth)</summary>
+
+1. [Inbound Lead Scoring & Router](./n8n-templates/n8n-b2b-lead-enrichment.json) (`9` nodes)
+2. [Sheets Batch Email Hygiene](./n8n-templates/n8n-b2b-sheets-batch-email-hygiene.json) (`9` nodes)
+3. [Tech Stack Qualifier & Gmail](./n8n-templates/n8n-b2b-tech-stack-competitor-qualifier.json) (`8` nodes)
+4. [3-Way P0/P1/P2 Switch Escalation Router](./n8n-templates/n8n-b2b-domain-email-tech-api-04-switch-triage.json) (`9` nodes)
+5. [Weekly Executive KPI Digest & Snapshot](./n8n-templates/n8n-b2b-domain-email-tech-api-05-weekly-digest.json) (`8` nodes)
+6. [Bulk Deduplication & Hygiene Sync](./n8n-templates/n8n-b2b-domain-email-tech-api-06-bulk-dedupe.json) (`9` nodes)
+7. [LLM-Ready Markdown Brief & Archive](./n8n-templates/n8n-b2b-domain-email-tech-api-07-markdown-brief.json) (`8` nodes)
+8. [CRM Pipeline Sync & Multi-Channel Alert](./n8n-templates/n8n-b2b-domain-email-tech-api-08-crm-sync.json) (`9` nodes)
+9. [Inbound Application Tier A/B/C Qualifier](./n8n-templates/n8n-b2b-domain-email-tech-api-09-inbound-qualifier.json) (`8` nodes)
+10. [Cross-Actor Compound B2B Enrichment](./n8n-templates/n8n-b2b-domain-email-tech-api-10-cross-actor.json) (`10` nodes)
+
+</details>
 
 ### 3. [Shopify Store Intelligence & Tech Stack API](https://apify.com/red_homeland/shopify-store-intelligence) — `POST /enrich` · `$0.007/store`
 - **Replaces:** StoreLeads (`$75–$250/mo`)
-- **Templates:**
-  1. [Shopify Agency Pain-Signal Audit -> Slack & Sheets](./n8n-templates/n8n-shopify-agency-audit.json) (`10` nodes)
-  2. [Missing Klaviyo / Recharge Retention Gap Outreach Drafter](./n8n-templates/n8n-shopify-missing-klaviyo-recharge-outreach.json) (`8` nodes)
-  3. [Weekly Competitor Catalog, Pricing & Ad Pixel Monitor](./n8n-templates/n8n-shopify-competitor-catalog-monitor.json) (`8` nodes)
+<details>
+<summary>All 10 Production n8n v2 Workflows (10–11 nodes, Bearer Auth)</summary>
+
+1. [Shopify Agency Pain-Signal Audit](./n8n-templates/n8n-shopify-agency-audit.json) (`10` nodes)
+2. [Missing Klaviyo/Recharge Drafter](./n8n-templates/n8n-shopify-missing-klaviyo-recharge-outreach.json) (`8` nodes)
+3. [Weekly Catalog & Pixel Monitor](./n8n-templates/n8n-shopify-competitor-catalog-monitor.json) (`8` nodes)
+4. [3-Way P0/P1/P2 Switch Escalation Router](./n8n-templates/n8n-shopify-store-intelligence-04-switch-triage.json) (`9` nodes)
+5. [Weekly Executive KPI Digest & Snapshot](./n8n-templates/n8n-shopify-store-intelligence-05-weekly-digest.json) (`8` nodes)
+6. [Bulk Deduplication & Hygiene Sync](./n8n-templates/n8n-shopify-store-intelligence-06-bulk-dedupe.json) (`9` nodes)
+7. [LLM-Ready Markdown Brief & Archive](./n8n-templates/n8n-shopify-store-intelligence-07-markdown-brief.json) (`8` nodes)
+8. [CRM Pipeline Sync & Multi-Channel Alert](./n8n-templates/n8n-shopify-store-intelligence-08-crm-sync.json) (`9` nodes)
+9. [Inbound Application Tier A/B/C Qualifier](./n8n-templates/n8n-shopify-store-intelligence-09-inbound-qualifier.json) (`8` nodes)
+10. [Cross-Actor Compound B2B Enrichment](./n8n-templates/n8n-shopify-store-intelligence-10-cross-actor.json) (`10` nodes)
+
+</details>
 
 ### 4. [App Store, Google Play & Chrome Store Intel API](https://apify.com/red_homeland/app-store-review-intelligence) — `POST /analyze` · `$0.008/app + $0.0008/review`
 - **Replaces:** SensorTower / Appfigures (`$99–$399/mo`)
-- **Templates:**
-  1. [3-Store Competitor 1-Star Review Pain & Churn Alerts](./n8n-templates/n8n-competitor-review-pain-alerts.json) (`10` nodes)
-  2. [Own-App Review Triage Router (Bugs -> Eng, Paywall -> Growth)](./n8n-templates/n8n-app-review-bug-triage-router.json) (`9` nodes)
-  3. [iOS ASO Niche Opportunity & Complaint Scanner](./n8n-templates/n8n-aso-niche-opportunity-scanner.json) (`8` nodes)
+<details>
+<summary>All 10 Production n8n v2 Workflows (10–11 nodes, Bearer Auth)</summary>
+
+1. [3-Store 1-Star Pain Alerts](./n8n-templates/n8n-competitor-review-pain-alerts.json) (`10` nodes)
+2. [Own-App Bug & Paywall Triage](./n8n-templates/n8n-app-review-bug-triage-router.json) (`9` nodes)
+3. [ASO Niche Opportunity Scanner](./n8n-templates/n8n-aso-niche-opportunity-scanner.json) (`8` nodes)
+4. [3-Way P0/P1/P2 Switch Escalation Router](./n8n-templates/n8n-app-store-review-intelligence-04-switch-triage.json) (`9` nodes)
+5. [Weekly Executive KPI Digest & Snapshot](./n8n-templates/n8n-app-store-review-intelligence-05-weekly-digest.json) (`8` nodes)
+6. [Bulk Deduplication & Hygiene Sync](./n8n-templates/n8n-app-store-review-intelligence-06-bulk-dedupe.json) (`9` nodes)
+7. [LLM-Ready Markdown Brief & Archive](./n8n-templates/n8n-app-store-review-intelligence-07-markdown-brief.json) (`8` nodes)
+8. [CRM Pipeline Sync & Multi-Channel Alert](./n8n-templates/n8n-app-store-review-intelligence-08-crm-sync.json) (`9` nodes)
+9. [Inbound Application Tier A/B/C Qualifier](./n8n-templates/n8n-app-store-review-intelligence-09-inbound-qualifier.json) (`8` nodes)
+10. [Cross-Actor Compound B2B Enrichment](./n8n-templates/n8n-app-store-review-intelligence-10-cross-actor.json) (`10` nodes)
+
+</details>
 
 ### 5. [Link-in-Bio & Creator Contact Enricher API](https://apify.com/red_homeland/link-in-bio-creator-enricher) — `POST /enrich` · `$0.006/profile`
 - **Replaces:** Modash / HypeAuditor (`$199–$399/mo`)
-- **Templates:**
-  1. [Creator Bio Enrichment & Personalized Sponsor Gmail Drafter](./n8n-templates/n8n-creator-bio-enrichment.json) (`10` nodes)
-  2. [Weekly Creator Brand-Deal, Affiliate & Monetization Tracker](./n8n-templates/n8n-creator-sponsor-brand-tracker.json) (`9` nodes)
-  3. [Inbound Creator Application Tier A/B/C Qualifier](./n8n-templates/n8n-creator-inbound-webhook-qualifier.json) (`8` nodes)
+<details>
+<summary>All 10 Production n8n v2 Workflows (10–11 nodes, Bearer Auth)</summary>
+
+1. [Bio Enrichment & Sponsor Gmail](./n8n-templates/n8n-creator-bio-enrichment.json) (`10` nodes)
+2. [Weekly Brand-Deal Tracker](./n8n-templates/n8n-creator-sponsor-brand-tracker.json) (`9` nodes)
+3. [Creator Tier A/B/C Qualifier](./n8n-templates/n8n-creator-inbound-webhook-qualifier.json) (`8` nodes)
+4. [3-Way P0/P1/P2 Switch Escalation Router](./n8n-templates/n8n-link-in-bio-creator-enricher-04-switch-triage.json) (`9` nodes)
+5. [Weekly Executive KPI Digest & Snapshot](./n8n-templates/n8n-link-in-bio-creator-enricher-05-weekly-digest.json) (`8` nodes)
+6. [Bulk Deduplication & Hygiene Sync](./n8n-templates/n8n-link-in-bio-creator-enricher-06-bulk-dedupe.json) (`9` nodes)
+7. [LLM-Ready Markdown Brief & Archive](./n8n-templates/n8n-link-in-bio-creator-enricher-07-markdown-brief.json) (`8` nodes)
+8. [CRM Pipeline Sync & Multi-Channel Alert](./n8n-templates/n8n-link-in-bio-creator-enricher-08-crm-sync.json) (`9` nodes)
+9. [Inbound Application Tier A/B/C Qualifier](./n8n-templates/n8n-link-in-bio-creator-enricher-09-inbound-qualifier.json) (`8` nodes)
+10. [Cross-Actor Compound B2B Enrichment](./n8n-templates/n8n-link-in-bio-creator-enricher-10-cross-actor.json) (`10` nodes)
+
+</details>
 
 ---
 

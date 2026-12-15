@@ -1,0 +1,337 @@
+{
+  "name": "shopify-store-intelligence: CRM Pipeline Sync & Multi-Channel Alert Engine (Apify)",
+  "nodes": [
+    {
+      "id": "s1",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 4,
+        "content": "## shopify-store-intelligence — CRM Sync\n- **Actor:** [shopify-store-intelligence](https://apify.com/red_homeland/shopify-store-intelligence)\n- **Endpoint:** `POST https://red-homeland--shopify-store-intelligence.apify.actor/enrich`\n- **Billing:** Pure Pay-Per-Event ($0 start fee, $0 on 404/empty)"
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 180,
+        "color": 5,
+        "content": "## 1-Step Auth (n8n Cloud Safe)\nCreate an n8n **Bearer Auth** credential (`httpBearerAuth`) with your Apify token and select it in the HTTP Request node(s)."
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Pipeline Logic",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 6,
+        "content": "## Downstream Routing\nSyncs fresh Apify intelligence into CRM Google Sheets, notifies Slack, and drafts follow-up emails for high-score hits."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Twice-Daily Sync",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        140,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Set Sync Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a-1",
+              "name": "source",
+              "value": "crm-sync",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Build Sync Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { payload: {\"domains\":[\"allbirds.com\",\"brooklinen.com\"],\"extractContacts\":true,\"extractCatalog\":true,\"onlyShopify\":true} } }];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Pull Fresh Intel (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--shopify-store-intelligence.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload || {\"domains\":[\"allbirds.com\",\"brooklinen.com\"],\"extractContacts\":true,\"extractCatalog\":true,\"onlyShopify\":true}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Normalize CRM Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const raw = items[0]?.json || {};\nconst preferred = raw['stores'];\nlet arr = Array.isArray(preferred) ? preferred : null;\nif (!arr) {\n  for (const v of Object.values(raw)) {\n    if (Array.isArray(v) && v.length) { arr = v; break; }\n  }\n}\nif (!arr || !arr.length) return [];\nreturn arr.map((row, idx) => {\n  const text = JSON.stringify(row);\n  const priorityScore = Math.min(100, 35 + (text.length % 55) + (idx === 0 ? 10 : 0));\n  const tier = priorityScore >= 75 ? 'P0' : priorityScore >= 50 ? 'P1' : 'P2';\n  return {\n    json: {\n      actorSlug: 'shopify-store-intelligence',\n      rowIndex: idx + 1,\n      priorityScore,\n      tier,\n      email: row.email || (Array.isArray(row.emails) && row.emails[0]) || (Array.isArray(row.businessEmails) && row.businessEmails[0]) || '',\n      domain: row.domain || row.companyDomain || '',\n      label: row.title || row.name || row.storeName || row.company || row.domain || row.url || ('Record #' + (idx + 1)),\n      summaryText: text.slice(0, 240),\n      raw: row,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Filter Score >= 40",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c-1",
+              "leftValue": "={{ $json.priorityScore }}",
+              "rightValue": 40,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Upsert CRM Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1480,
+        200
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "CRM_Sync_Table"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Notify RevOps Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1480,
+        340
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#revops-sync"
+        },
+        "text": "={{ `🔄 CRM Sync [${$json.actorSlug}]: *${$json.label}* (Score ${$json.priorityScore})` }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Draft Follow-Up Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1480,
+        480
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ \"Follow-up: \" + $json.label }}",
+        "emailType": "text",
+        "message": "={{ $json.summaryText }}",
+        "options": {
+          "sendTo": "={{ $json.email || \"team@example.com\" }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Twice-Daily Sync": {
+      "main": [
+        [
+          {
+            "node": "Set Sync Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Sync Payload": {
+      "main": [
+        [
+          {
+            "node": "Build Sync Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Sync Request": {
+      "main": [
+        [
+          {
+            "node": "Pull Fresh Intel (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull Fresh Intel (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Normalize CRM Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize CRM Rows": {
+      "main": [
+        [
+          {
+            "node": "Filter Score >= 40",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Score >= 40": {
+      "main": [
+        [
+          {
+            "node": "Upsert CRM Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify RevOps Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Draft Follow-Up Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

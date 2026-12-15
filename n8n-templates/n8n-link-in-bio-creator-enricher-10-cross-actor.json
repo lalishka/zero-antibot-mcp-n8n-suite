@@ -1,0 +1,376 @@
+{
+  "name": "link-in-bio-creator-enricher: Cross-Actor Compound Intelligence + B2B Enricher (Apify)",
+  "nodes": [
+    {
+      "id": "s1",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 4,
+        "content": "## link-in-bio-creator-enricher — Cross-Actor Pipeline\n- **Actor:** [link-in-bio-creator-enricher](https://apify.com/red_homeland/link-in-bio-creator-enricher)\n- **Endpoint:** `POST https://red-homeland--link-in-bio-creator-enricher.apify.actor/enrich`\n- **Billing:** Pure Pay-Per-Event ($0 start fee, $0 on 404/empty)"
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 180,
+        "color": 5,
+        "content": "## 1-Step Auth (n8n Cloud Safe)\nCreate an n8n **Bearer Auth** credential (`httpBearerAuth`) with your Apify token and select it in the HTTP Request node(s)."
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Pipeline Logic",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 6,
+        "content": "## Downstream Routing\nCombines this actor with `b2b-domain-email-tech-api` (LIVE) to extract domains, verify MX/SPF/DMARC + tech stack, and route hot ICPs."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Weekday Compound Run",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        140,
+        320
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Set Compound Targets",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a-1",
+              "name": "mode",
+              "value": "compound",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Build Primary Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { payload: {\"urls\":[\"https://linktr.ee/mrbeast\",\"https://beacons.ai/mrbeast\"],\"followContactLinks\":true,\"skipUnreachable\":true} } }];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Run Primary Actor (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--link-in-bio-creator-enricher.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload || {\"urls\":[\"https://linktr.ee/mrbeast\",\"https://beacons.ai/mrbeast\"],\"followContactLinks\":true,\"skipUnreachable\":true}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Extract Domains to Enrich",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const raw = items[0]?.json || {};\nconst str = JSON.stringify(raw);\nconst matches = Array.from(new Set((str.match(/[a-z0-9.-]+\\.[a-z]{2,}/gi) || []).filter(d => !d.includes('apify') && !d.includes('w3.org')))).slice(0, 5);\nreturn [{ json: { domains: matches.length ? matches : ['stripe.com', 'linear.app'] } }];"
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Any Domains Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ ($json.domains || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Enrich via B2B Domain API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        260
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--b2b-domain-email-tech-api.apify.actor/enrich",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, inspectWebsite: true, extractContacts: true, skipUnreachable: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Filter Enriched LeadScore",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        260
+      ],
+      "parameters": {
+        "jsCode": "const doms = $json.domains || [];\nreturn doms.filter(d => (d.leadScore || 0) >= 40).map(d => ({ json: d }));"
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Save Compound ICPs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1900,
+        200
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Compound_ICP_Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Notify GTM Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1900,
+        340
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#gtm-compound"
+        },
+        "text": "={{ `🚀 Compound ICP: *${$json.companyTitle || $json.domain}* (LeadScore ${$json.leadScore}, MX: ${$json.emailProvider})` }}",
+        "otherOptions": {}
+      }
+    }
+  ],
+  "connections": {
+    "Weekday Compound Run": {
+      "main": [
+        [
+          {
+            "node": "Set Compound Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Compound Targets": {
+      "main": [
+        [
+          {
+            "node": "Build Primary Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Primary Payload": {
+      "main": [
+        [
+          {
+            "node": "Run Primary Actor (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Primary Actor (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Extract Domains to Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Domains to Enrich": {
+      "main": [
+        [
+          {
+            "node": "Any Domains Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Domains Found?": {
+      "main": [
+        [
+          {
+            "node": "Enrich via B2B Domain API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Enrich via B2B Domain API": {
+      "main": [
+        [
+          {
+            "node": "Filter Enriched LeadScore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Enriched LeadScore": {
+      "main": [
+        [
+          {
+            "node": "Save Compound ICPs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify GTM Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

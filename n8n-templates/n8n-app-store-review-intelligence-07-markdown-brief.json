@@ -1,0 +1,300 @@
+{
+  "name": "app-store-review-intelligence: LLM-Ready Markdown Brief Generator & Archive (Apify)",
+  "nodes": [
+    {
+      "id": "s1",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 4,
+        "content": "## app-store-review-intelligence — Markdown Brief\n- **Actor:** [app-store-review-intelligence](https://apify.com/red_homeland/app-store-review-intelligence)\n- **Endpoint:** `POST https://red-homeland--app-store-review-intelligence.apify.actor/analyze`\n- **Billing:** Pure Pay-Per-Event ($0 start fee, $0 on 404/empty)"
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Bearer Auth Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        40
+      ],
+      "parameters": {
+        "width": 380,
+        "height": 180,
+        "color": 5,
+        "content": "## 1-Step Auth (n8n Cloud Safe)\nCreate an n8n **Bearer Auth** credential (`httpBearerAuth`) with your Apify token and select it in the HTTP Request node(s)."
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Pipeline Logic",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        40
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 180,
+        "color": 6,
+        "content": "## Downstream Routing\nCalls Apify Standby, formats each record into clean RAG/Executive Markdown, archives to Sheets, and returns JSON via Webhook."
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Brief Request Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        140,
+        320
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "app-store-review-intelligence-brief",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Prepare Brief Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const b = items[0]?.json?.body || {};\nreturn [{ json: { payload: Object.keys(b).length ? b : {\"urls\":[\"https://apps.apple.com/us/app/instagram/id389801252\",\"https://play.google.com/store/apps/details?id=com.whatsapp\"],\"maxReviewsPerApp\":25,\"minRating\":1,\"maxRating\":3} } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Fetch Source Data (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        580,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--app-store-review-intelligence.apify.actor/analyze",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload || {\"urls\":[\"https://apps.apple.com/us/app/instagram/id389801252\",\"https://play.google.com/store/apps/details?id=com.whatsapp\"],\"maxReviewsPerApp\":25,\"minRating\":1,\"maxRating\":3}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_BEARER_CREDENTIAL",
+          "name": "Apify Bearer Token"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Format Markdown Briefs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const raw = items[0]?.json || {};\nlet arr = Array.isArray(raw['apps']) ? raw['apps'] : Object.values(raw).find(v => Array.isArray(v)) || [];\nconst md = arr.slice(0, 10).map((r, i) => '### ' + (i + 1) + '. ' + (r.title || r.name || r.domain || r.url || 'Item') + '\\n\\`\\`\\`json\\n' + JSON.stringify(r, null, 2).slice(0, 400) + '\\n\\`\\`\\`').join('\\n\\n');\nreturn [{ json: { count: arr.length, markdown: md } }];"
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Brief Non-Empty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1020,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "if-1",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Archive Brief to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1260,
+        200
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Markdown_Briefs"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Post Brief to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#ai-briefs"
+        },
+        "text": "={{ $json.markdown.slice(0, 1500) }}",
+        "otherOptions": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Return Markdown Brief",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1260,
+        440
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, count: $json.count, markdown: $json.markdown }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Brief Request Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Brief Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Brief Input": {
+      "main": [
+        [
+          {
+            "node": "Fetch Source Data (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Source Data (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Format Markdown Briefs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Markdown Briefs": {
+      "main": [
+        [
+          {
+            "node": "Brief Non-Empty?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brief Non-Empty?": {
+      "main": [
+        [
+          {
+            "node": "Archive Brief to Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post Brief to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Return Markdown Brief",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Markdown Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
