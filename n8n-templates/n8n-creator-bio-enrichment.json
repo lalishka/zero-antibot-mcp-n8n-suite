@@ -192,7 +192,7 @@
         220
       ],
       "parameters": {
-        "jsCode": "return items.map((item) => {\n  const p = item.json;\n  const email = p.businessEmails[0];\n  return {\n    json: {\n      displayName: p.displayName || p.handle || p.url,\n      platform: p.platform,\n      email,\n      monetizationScore: p.monetizationScore,\n      signals: (p.creatorSignals || []).join(', '),\n      subject: 'Paid sponsorship inquiry for ' + (p.displayName || p.handle || 'your channel'),\n      body: 'Hi ' + (p.displayName || p.handle || 'there') + ',\\n\\nLoved your content and saw your ' + p.platform + ' hub. We would love to sponsor an upcoming integration.\\n\\nBest,',\n    },\n  };\n});"
+        "jsCode": "return items.map((item) => {\n  const p = item.json;\n  const email = (p.businessEmails && p.businessEmails[0]) || '';\n  return {\n    json: {\n      displayName: p.displayName || p.handle || p.url,\n      platform: p.platform,\n      email,\n      monetizationScore: p.monetizationScore,\n      signals: (p.creatorSignals || []).join(', '),\n      subject: 'Paid sponsorship inquiry for ' + (p.displayName || p.handle || 'your channel'),\n      body: 'Hi ' + (p.displayName || p.handle || 'there') + ',\\n\\nLoved your content and saw your ' + p.platform + ' hub. We would love to sponsor an upcoming integration.\\n\\nBest,',\n    },\n  };\n});"
       }
     },
     {

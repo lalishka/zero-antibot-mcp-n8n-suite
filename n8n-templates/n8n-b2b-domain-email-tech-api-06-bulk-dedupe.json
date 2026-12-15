@@ -224,7 +224,7 @@
           "mode": "name",
           "value": "#ops-sync"
         },
-        "text": "={{ `✅ [${actor.slug}] Deduplicated clean item: ${$json.label}` }}",
+        "text": "={{ `✅ [b2b-domain-email-tech-api] Deduplicated clean item: ${$json.label}` }}",
         "otherOptions": {}
       }
     },

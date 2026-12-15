@@ -88,7 +88,7 @@
         320
       ],
       "parameters": {
-        "jsCode": "const terms = String($json['iOS Search Terms (comma-separated)'] || 'habit tracker,calorie counter').split(',').map((s) => s.trim()).filter(Boolean);\nconst country = String($json['Country Code'] || 'us').trim().toLowerCase();\nreturn [{ json: { iosSearchTerms: terms, iosSearchLimit: 5, country, maxReviewsPerApp: 20, minRating: 1, maxRating: 3 } }];"
+        "jsCode": "const first = items[0]?.json || {};\nconst terms = String(first['iOS Search Terms (comma-separated)'] || 'habit tracker,calorie counter').split(',').map((s) => s.trim()).filter(Boolean);\nconst country = String(first['Country Code'] || 'us').trim().toLowerCase();\nreturn [{ json: { iosSearchTerms: terms, iosSearchLimit: 5, country, maxReviewsPerApp: 20, minRating: 1, maxRating: 3 } }];"
       }
     },
     {

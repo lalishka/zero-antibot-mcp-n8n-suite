@@ -116,7 +116,7 @@
         320
       ],
       "parameters": {
-        "jsCode": "const raw = items[0]?.json || {};\nlet arr = Array.isArray(raw['domains']) ? raw['domains'] : Object.values(raw).find(v => Array.isArray(v)) || [];\nconst md = arr.slice(0, 10).map((r, i) => '### ' + (i + 1) + '. ' + (r.title || r.name || r.domain || r.url || 'Item') + '\\n\\`\\`\\`json\\n' + JSON.stringify(r, null, 2).slice(0, 400) + '\\n\\`\\`\\`').join('\\n\\n');\nreturn [{ json: { count: arr.length, markdown: md } }];"
+        "jsCode": "const raw = items[0]?.json || {};\nlet arr = Array.isArray(raw['domains']) ? raw['domains'] : Object.values(raw).find(v => Array.isArray(v)) || [];\nconst md = arr.slice(0, 10).map((r, i) => '### ' + (i + 1) + '. ' + (r.title || r.name || r.domain || r.url || 'Item') + '\\n```json\\n' + JSON.stringify(r, null, 2).slice(0, 400) + '\\n```').join('\\n\\n');\nreturn [{ json: { count: arr.length, markdown: md } }];"
       }
     },
     {

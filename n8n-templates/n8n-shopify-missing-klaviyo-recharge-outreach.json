@@ -83,7 +83,7 @@
         320
       ],
       "parameters": {
-        "jsCode": "const domains = String($json['Domains (comma-separated)'] || 'allbirds.com,gymshark.com').split(',').map((s) => s.trim()).filter(Boolean);\nreturn [{ json: { domains, extractContacts: true, extractCatalog: true, onlyShopify: true } }];"
+        "jsCode": "const first = items[0]?.json || {};\nconst domains = String(first['Domains (comma-separated)'] || 'allbirds.com,gymshark.com').split(',').map((s) => s.trim()).filter(Boolean);\nreturn [{ json: { domains, extractContacts: true, extractCatalog: true, onlyShopify: true } }];"
       }
     },
     {

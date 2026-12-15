@@ -224,7 +224,7 @@
           "mode": "name",
           "value": "#ops-sync"
         },
-        "text": "={{ `✅ [${actor.slug}] Deduplicated clean item: ${$json.label}` }}",
+        "text": "={{ `✅ [link-in-bio-creator-enricher] Deduplicated clean item: ${$json.label}` }}",
         "otherOptions": {}
       }
     },

@@ -224,7 +224,7 @@
           "mode": "name",
           "value": "#ops-sync"
         },
-        "text": "={{ `✅ [${actor.slug}] Deduplicated clean item: ${$json.label}` }}",
+        "text": "={{ `✅ [shopify-store-intelligence] Deduplicated clean item: ${$json.label}` }}",
         "otherOptions": {}
       }
     },

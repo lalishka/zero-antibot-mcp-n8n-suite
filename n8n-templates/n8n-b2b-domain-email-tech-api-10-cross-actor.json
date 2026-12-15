@@ -217,7 +217,7 @@
         260
       ],
       "parameters": {
-        "jsCode": "const doms = $json.domains || [];\nreturn doms.filter(d => (d.leadScore || 0) >= 40).map(d => ({ json: d }));"
+        "jsCode": "const doms = items[0]?.json?.domains || [];\nreturn doms.filter(d => (d.leadScore || 0) >= 40).map(d => ({ json: d }));"
       }
     },
     {

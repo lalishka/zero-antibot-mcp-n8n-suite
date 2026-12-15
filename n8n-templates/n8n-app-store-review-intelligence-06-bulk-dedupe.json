@@ -224,7 +224,7 @@
           "mode": "name",
           "value": "#ops-sync"
         },
-        "text": "={{ `✅ [${actor.slug}] Deduplicated clean item: ${$json.label}` }}",
+        "text": "={{ `✅ [app-store-review-intelligence] Deduplicated clean item: ${$json.label}` }}",
         "otherOptions": {}
       }
     },

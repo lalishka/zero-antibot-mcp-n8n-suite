@@ -88,7 +88,7 @@
         320
       ],
       "parameters": {
-        "jsCode": "const raw = String($json['Domains (comma-separated)'] || 'stripe.com,linear.app');\nconst domains = raw.split(',').map((s) => s.trim()).filter(Boolean);\nreturn [{ json: { domains, pitch: String($json['Your Product Pitch'] || 'We help B2B teams automate outbound.') } }];"
+        "jsCode": "const first = items[0]?.json || {};\nconst raw = String(first['Domains (comma-separated)'] || 'stripe.com,linear.app');\nconst domains = raw.split(',').map((s) => s.trim()).filter(Boolean);\nreturn [{ json: { domains, pitch: String(first['Your Product Pitch'] || 'We help B2B teams automate outbound.') } }];"
       }
     },
     {

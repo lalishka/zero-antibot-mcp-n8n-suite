@@ -148,7 +148,7 @@
         240
       ],
       "parameters": {
-        "jsCode": "const jobs = $json.jobs || [];\nconst byDept = {};\nfor (const j of jobs) {\n  const dept = j.department || 'General';\n  byDept[dept] = (byDept[dept] || 0) + 1;\n}\nreturn [{ json: { ok: true, totalJobs: jobs.length, byDepartment: byDept, summary: $json.summary, jobs: jobs.slice(0, 25) } }];"
+        "jsCode": "const first = items[0]?.json || {};\nconst jobs = first.jobs || [];\nconst byDept = {};\nfor (const j of jobs) {\n  const dept = j.department || 'General';\n  byDept[dept] = (byDept[dept] || 0) + 1;\n}\nreturn [{ json: { ok: true, totalJobs: jobs.length, byDepartment: byDept, summary: first.summary, jobs: jobs.slice(0, 25) } }];"
       }
     },
     {
