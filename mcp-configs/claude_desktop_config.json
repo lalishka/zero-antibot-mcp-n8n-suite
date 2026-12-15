@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "red-homeland-live": {
+      "type": "http",
+      "url": "https://mcp.apify.com/?tools=red_homeland/ats-career-jobs-scraper,red_homeland/b2b-domain-email-tech-api,red_homeland/shopify-store-intelligence,red_homeland/app-store-review-intelligence,red_homeland/link-in-bio-creator-enricher",
+      "headers": {
+        "Authorization": "Bearer YOUR_APIFY_TOKEN"
+      }
+    }
+  }
+}

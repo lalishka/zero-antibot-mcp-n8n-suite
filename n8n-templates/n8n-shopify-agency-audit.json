@@ -1,0 +1,83 @@
+{
+  "name": "Shopify Agency Pain Signals Audit (Apify)",
+  "nodes": [
+    {
+      "id": "setup-note",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        20
+      ],
+      "parameters": {
+        "width": 740,
+        "height": 150,
+        "color": 4,
+        "content": "## Quick Setup (1 Step)\n1. Open the **HTTP Request** node and replace `YOUR_APIFY_TOKEN` in header `Authorization: Bearer YOUR_APIFY_TOKEN`.\n2. Click **Execute Workflow** — Pure Pay-Per-Event ($0 Start Fee, compute included).\n3. Works in **n8n Cloud & Self-Hosted** (no blocked `$env` variables)."
+      }
+    },
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-homeland--shopify-store-intelligence.apify.actor/enrich",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"domains\": [\"allbirds.com\", \"brooklinen.com\", \"colourpop.com\"],\n  \"extractContacts\": true,\n  \"extractCatalog\": true,\n  \"onlyShopify\": true\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "2",
+      "name": "Enrich Shopify Stores (Apify Standby)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Enrich Shopify Stores (Apify Standby)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
